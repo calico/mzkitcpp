@@ -735,6 +735,19 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// get_ms1_tic
+DataFrame get_ms1_tic(const String& sample_file, const bool& verbose, const bool& debug);
+RcppExport SEXP _mzkitcpp_get_ms1_tic(SEXP sample_fileSEXP, SEXP verboseSEXP, SEXP debugSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< const String& >::type sample_file(sample_fileSEXP);
+    Rcpp::traits::input_parameter< const bool& >::type verbose(verboseSEXP);
+    Rcpp::traits::input_parameter< const bool& >::type debug(debugSEXP);
+    rcpp_result_gen = Rcpp::wrap(get_ms1_tic(sample_file, verbose, debug));
+    return rcpp_result_gen;
+END_RCPP
+}
 // import_msp_lipids_library
 DataFrame import_msp_lipids_library(const String& mspLibraryPath, long totalNumFragments, bool is_include_SMILES, bool is_reformat_to_lipidmaps_2020, int num_digits, bool is_prefer_file_summarizations, bool debug);
 RcppExport SEXP _mzkitcpp_import_msp_lipids_library(SEXP mspLibraryPathSEXP, SEXP totalNumFragmentsSEXP, SEXP is_include_SMILESSEXP, SEXP is_reformat_to_lipidmaps_2020SEXP, SEXP num_digitsSEXP, SEXP is_prefer_file_summarizationsSEXP, SEXP debugSEXP) {
@@ -1099,6 +1112,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_mzkitcpp_predict_formula", (DL_FUNC) &_mzkitcpp_predict_formula, 5},
     {"_mzkitcpp_get_pressure_trace", (DL_FUNC) &_mzkitcpp_get_pressure_trace, 3},
     {"_mzkitcpp_predict_isotopic_envelope", (DL_FUNC) &_mzkitcpp_predict_isotopic_envelope, 5},
+    {"_mzkitcpp_get_ms1_tic", (DL_FUNC) &_mzkitcpp_get_ms1_tic, 3},
     {"_mzkitcpp_import_msp_lipids_library", (DL_FUNC) &_mzkitcpp_import_msp_lipids_library, 7},
     {"_mzkitcpp_export_msp_lipids_library", (DL_FUNC) &_mzkitcpp_export_msp_lipids_library, 5},
     {"_mzkitcpp_mark_fragments_ms2_lib", (DL_FUNC) &_mzkitcpp_mark_fragments_ms2_lib, 4},

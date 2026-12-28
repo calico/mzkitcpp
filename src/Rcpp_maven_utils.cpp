@@ -1141,3 +1141,46 @@ DataFrame predict_isotopic_envelope(
 
   return output;
 }
+
+// [[Rcpp::export]]
+DataFrame get_ms1_tic(
+    const String& sample_file,
+    const bool& verbose=true,
+    const bool& debug=false) {
+
+  auto start = std::chrono::system_clock::now();
+
+  //initialize arrays
+  vector<float> timeVector{};
+  vector<float> intsVector{};
+
+  //implementation 1: slow version with lots of unnecessary spectral decoding
+
+  mzSample *sample = new mzSample();
+  string filename = sample_file.get_cstring();
+  sample->loadSample(filename.c_str());
+
+  for (Scan* scan : sample->scans) {
+    if (scan->mslevel == 1) {
+      timeVector.push_back(scan->rt);
+      intsVector.push_back(scan->tic);
+    }
+  }
+
+  DataFrame output = DataFrame::create(
+
+    Named("rt") = timeVector,
+    Named("intensity") = intsVector,
+
+    _["stringsAsFactors"] = false
+  );
+
+  //print time message if verbose flag is set.
+  auto end = std::chrono::system_clock::now();
+  std::chrono::duration<double> elapsed_seconds = end-start;
+  if (verbose) {
+    Rcout << "mzkitcpp::get_ms1_tic() Execution Time: " << to_string(elapsed_seconds.count()) << " s" << endl;
+  }
+
+  return output;
+}
