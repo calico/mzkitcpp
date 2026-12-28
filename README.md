@@ -37,6 +37,7 @@ install.packages(pkg_dir, type="source", repos=NULL)
 - **1.7.0** enhanced functionality for TG MS3 analysis
 - **1.8.0** enhanced functionality for isotopes analysis
 - **1.9.0** maldesi search to support non-mzML searches (directly from data frame)
+- **1.10.0** Directly pull data out of mzML file more efficiently
 
 # Functions
 - **DI_encoded_search_params**: Encodes DI search parameters into a formatted string.
@@ -73,6 +74,7 @@ install.packages(pkg_dir, type="source", repos=NULL)
 - **get_consensus_spectrum**: Creates a consensus MS2 spectrum from multiple scans within a sample.
 - **get_eic**: Extracts an extracted ion chromatogram (EIC) for a specified m/z and RT range.
 - **get_last_rts**: Retrieves the final retention time from each sample file.
+- **get_ms1_tic**: Retrieve TIC from mzML file computed only from MS1 scans.
 - **get_ms2_scans**: Extracts MS2 scan information from sample files.
 - **get_multi_file_consensus_spectrum**: Creates a consensus MS2 spectrum from scans across multiple sample files.
 - **get_pressure_trace**: Return pressure trace information from a single mzML file.
