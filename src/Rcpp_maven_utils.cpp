@@ -1163,7 +1163,15 @@ DataFrame get_ms1_tic(
   for (Scan* scan : sample->scans) {
     if (scan->mslevel == 1) {
       timeVector.push_back(scan->rt);
-      intsVector.push_back(scan->tic);
+
+      //guard against case where 'tic' value is not explicitly provided in mzML,
+      //in this case, need to compute from actual intensity values
+      float tic = scan->tic;
+      if (tic <= 0) {
+        tic = std::accumulate(scan->intensity.begin(), scan->intensity.end(), 0.0f);
+      }
+
+      intsVector.push_back(tic);
     }
   }
 
