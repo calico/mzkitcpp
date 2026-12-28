@@ -1154,25 +1154,75 @@ DataFrame get_ms1_tic(
   vector<float> timeVector{};
   vector<float> intsVector{};
 
-  //implementation 1: slow version with lots of unnecessary spectral decoding
+  //implementation 2: fast version, reads 'total ion current' directly from spectrum
+  //cvParams in the mzML XML, avoiding the expensive binary decoding that
+  //mzSample::loadSample() performs for every scan. Only falls back to decoding
+  //a scan's intensity array when 'total ion current' is not provided.
 
-  mzSample *sample = new mzSample();
-  string filename = sample_file.get_cstring();
-  sample->loadSample(filename.c_str());
+  string filename = string(sample_file.get_cstring());
 
-  for (Scan* scan : sample->scans) {
-    if (scan->mslevel == 1) {
-      timeVector.push_back(scan->rt);
+  xml_document doc;
 
-      //guard against case where 'tic' value is not explicitly provided in mzML,
-      //in this case, need to compute from actual intensity values
-      float tic = scan->tic;
-      if (tic <= 0) {
-        tic = std::accumulate(scan->intensity.begin(), scan->intensity.end(), 0.0f);
-      }
+  const unsigned int parse_options = parse_minimal;
 
-      intsVector.push_back(tic);
+  bool loadok = doc.load_file(filename.c_str(), parse_options);
+  if (!loadok) {
+    Rcerr << "Failed to load " << filename << endl;
+    return DataFrame::create();
+  }
+
+  xml_node spectrumList = doc.first_child().first_element_by_path("mzML/run/spectrumList");
+
+  for (xml_node spectrum = spectrumList.child("spectrum"); spectrum; spectrum = spectrum.next_sibling("spectrum")) {
+
+    map<string,string> cvParams = mzSample::mzML_cvParams(spectrum);
+
+    int mslevel = 1;
+    if (cvParams.count("ms level")) {
+      mslevel = (int) string2float(cvParams["ms level"]);
     }
+
+    if (mslevel != 1) continue;
+
+    xml_node scanNode = spectrum.first_element_by_path("scanList/scan");
+    map<string,string> scanAttr = mzSample::mzML_cvParams(scanNode);
+
+    float rt = 0;
+    if (scanAttr.count("scan start time")) {
+      rt = string2float(scanAttr["scan start time"]);
+    }
+
+    float tic = 0;
+    if (cvParams.count("total ion current")) {
+      tic = string2float(cvParams["total ion current"]);
+    }
+
+    //guard against case where 'tic' value is not explicitly provided in mzML,
+    //in this case, need to decode the intensity array and compute it directly.
+    if (tic <= 0) {
+      xml_node binaryDataArrayList = spectrum.child("binaryDataArrayList");
+      for (xml_node binaryDataArray = binaryDataArrayList.child("binaryDataArray"); binaryDataArray; binaryDataArray = binaryDataArray.next_sibling("binaryDataArray")) {
+
+        map<string,string> attr = mzSample::mzML_cvParams(binaryDataArray);
+        if (!attr.count("intensity array")) continue;
+
+        int precision = 64;
+        if (attr.count("32-bit float")) precision = 32;
+
+        bool decompress = attr.count("zlib compression") > 0;
+
+        string binaryDataStr = binaryDataArray.child("binary").child_value();
+        if (!binaryDataStr.empty()) {
+          vector<float> intensityData = base64::decode_base64(binaryDataStr, precision/8, false, decompress);
+          tic = std::accumulate(intensityData.begin(), intensityData.end(), 0.0f);
+        }
+
+        break;
+      }
+    }
+
+    timeVector.push_back(rt);
+    intsVector.push_back(tic);
   }
 
   DataFrame output = DataFrame::create(
