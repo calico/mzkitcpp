@@ -594,20 +594,66 @@ DataFrame get_scan_data(
   //start timer
   auto start = std::chrono::system_clock::now();
 
-  mzSample *sample = new mzSample();
-  string filename = sample_file.get_cstring();
-  sample->loadSample(filename.c_str());
-
   //MAVEN scan num is actually the spectrumIndex value, which starts at 0.
   //Assume input scan number counts from 1 instead of 0
   int mavenScanNum = scan_num-1;
 
   vector<float> mz{};
   vector<float> intensity{};
-  if (mavenScanNum >= 0 && mavenScanNum < sample->scanCount()) {
-    Scan *scan = sample->scans[mavenScanNum];
-    mz = scan->mz;
-    intensity = scan->intensity;
+
+  //Only decode the single spectrum of interest directly from the mzML XML,
+  //instead of building a full mzSample* (which decodes every scan).
+
+  if (mavenScanNum >= 0) {
+
+    string filename = string(sample_file.get_cstring());
+
+    xml_document doc;
+
+    const unsigned int parse_options = parse_minimal;
+
+    bool loadok = doc.load_file(filename.c_str(), parse_options);
+    if (!loadok) {
+      Rcerr << "Failed to load " << filename << endl;
+      return DataFrame::create();
+    }
+
+    xml_node spectrumList = doc.first_child().first_element_by_path("mzML/run/spectrumList");
+
+    //Mirrors the scan counting logic in mzSample::parseMzMLSpectrumList():
+    //spectra without a binaryDataArrayList are skipped and do not consume a
+    //scan number.
+    int currentScanNum = 0;
+    for (xml_node spectrum = spectrumList.child("spectrum"); spectrum; spectrum = spectrum.next_sibling("spectrum")) {
+
+      xml_node binaryDataArrayList = spectrum.child("binaryDataArrayList");
+      if (!binaryDataArrayList || binaryDataArrayList.empty()) continue;
+
+      if (currentScanNum != mavenScanNum) {
+        currentScanNum++;
+        continue;
+      }
+
+      for (xml_node binaryDataArray = binaryDataArrayList.child("binaryDataArray"); binaryDataArray; binaryDataArray = binaryDataArray.next_sibling("binaryDataArray")) {
+        if (!binaryDataArray || binaryDataArray.empty()) continue;
+
+        map<string,string> attr = mzSample::mzML_cvParams(binaryDataArray);
+
+        int precision = 64;
+        if (attr.count("32-bit float")) precision = 32;
+
+        bool decompress = attr.count("zlib compression") > 0;
+
+        string binaryDataStr = binaryDataArray.child("binary").child_value();
+        if (!binaryDataStr.empty()) {
+          vector<float> binaryData = base64::decode_base64(binaryDataStr, precision/8, false, decompress);
+          if (attr.count("m/z array")) { mz = binaryData; }
+          if (attr.count("intensity array")) { intensity = binaryData; }
+        }
+      }
+
+      break;
+    }
   }
 
   NumericVector output_mz = wrap(mz);
